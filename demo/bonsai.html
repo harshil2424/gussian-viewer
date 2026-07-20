@@ -15,14 +15,13 @@
         }
     }
   </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/nipplejs/0.10.1/nipplejs.min.js"></script>
   <style>
-
     body {
       background-color: #000000;
       height: 100vh;
       margin: 0px;
     }
-
   </style>
 
 </head>
@@ -36,18 +35,84 @@
     const mode = parseInt(urlParams.get('mode')) || 0;
 
     const viewer = new GaussianSplats3D.Viewer({
-        'cameraUp': [0.01933, -0.75830, -0.65161],
-        'initialCameraPosition': [1.54163, 2.68515, -6.37228],
-        'initialCameraLookAt': [0.45622, 1.95338, 1.51278],
-        'sphericalHarmonicsDegree': 2
+      'cameraUp': [0.01933, -0.75830, -0.65161],
+      'initialCameraPosition': [1.54163, 2.68515, -6.37228],
+      'initialCameraLookAt': [0.45622, 1.95338, 1.51278],
+      'sphericalHarmonicsDegree': 2
     });
-    let path = 'assets/data/bonsai/bonsai' + (mode ? '_high' : '') + '.ksplat';
+    let path = 'assets/c.ksplat';
     viewer.addSplatScene(path, {
       'progressiveLoad': false
     })
-    .then(() => {
+      .then(() => {
         viewer.start();
-    });
+        
+        // Add joystick on mobile
+        if (navigator.maxTouchPoints > 0 || /Mobi|Android/i.test(navigator.userAgent)) {
+          const joystickZone = document.createElement('div');
+          joystickZone.style.position = 'absolute';
+          joystickZone.style.bottom = '50px';
+          joystickZone.style.left = '50px';
+          joystickZone.style.width = '150px';
+          joystickZone.style.height = '150px';
+          joystickZone.style.zIndex = '1000';
+          document.body.appendChild(joystickZone);
+
+          const manager = nipplejs.create({
+            zone: joystickZone,
+            mode: 'static',
+            position: { left: '50%', top: '50%' },
+            color: 'white'
+          });
+
+          let moveRight = 0;
+          let moveForward = 0;
+          let moving = false;
+
+          manager.on('move', (e, data) => {
+            moving = true;
+            const force = Math.min(data.force, 1.0);
+            const angle = data.angle.radian;
+            moveForward = Math.sin(angle) * force;
+            moveRight = Math.cos(angle) * force;
+          });
+
+          manager.on('end', () => {
+            moving = false;
+            moveRight = 0;
+            moveForward = 0;
+          });
+
+          const moveSpeed = 0.05;
+          const forwardVector = new THREE.Vector3();
+          const rightVector = new THREE.Vector3();
+          const actualForward = new THREE.Vector3();
+          const offset = new THREE.Vector3();
+
+          let lastTime = performance.now();
+          function updateMovement(time) {
+            requestAnimationFrame(updateMovement);
+            const deltaTime = (time - lastTime) / 1000;
+            lastTime = time;
+            
+            if (moving && viewer.camera && viewer.controls) {
+              viewer.camera.getWorldDirection(forwardVector);
+              
+              rightVector.crossVectors(forwardVector, viewer.camera.up).normalize();
+              actualForward.crossVectors(viewer.camera.up, rightVector).normalize();
+
+              offset.set(0, 0, 0);
+              // Multiply by 60 to keep the same apparent speed as before at 60fps
+              offset.addScaledVector(rightVector, moveRight * moveSpeed * deltaTime * 60);
+              offset.addScaledVector(actualForward, moveForward * moveSpeed * deltaTime * 60);
+
+              viewer.camera.position.add(offset);
+              viewer.controls.target.add(offset);
+            }
+          }
+          requestAnimationFrame(updateMovement);
+        }
+      });
   </script>
 </body>
 

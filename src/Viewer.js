@@ -102,7 +102,9 @@ export class Viewer {
         // https://web.dev/articles/cross-origin-isolation-guide
         // If enabled, it requires specific CORS headers to be present in the response from the server that is sent when
         // loading the application. More information is available in the README.
-        if (options.sharedMemoryForWorkers === undefined || options.sharedMemoryForWorkers === null) options.sharedMemoryForWorkers = true;
+        if (options.sharedMemoryForWorkers === undefined || options.sharedMemoryForWorkers === null) {
+            options.sharedMemoryForWorkers = typeof SharedArrayBuffer !== 'undefined';
+        }
         this.sharedMemoryForWorkers = options.sharedMemoryForWorkers;
 
         // if 'dynamicScene' is true, it tells the viewer to assume scene elements are not stationary or that the number of splats in the
@@ -1234,12 +1236,15 @@ export class Viewer {
      */
     setupSortWorker(splatMesh) {
         if (this.isDisposingOrDisposed()) return;
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const DistancesArrayType = this.integerBasedSort ? Int32Array : Float32Array;
             const splatCount = splatMesh.getSplatCount();
             const maxSplatCount = splatMesh.getMaxSplatCount();
             this.sortWorker = createSortWorker(maxSplatCount, this.sharedMemoryForWorkers, this.enableSIMDInSort,
                                                this.integerBasedSort, this.splatMesh.dynamicMode, this.splatSortDistanceMapPrecision);
+            this.sortWorker.onerror = (e) => {
+                reject(new Error('Sort worker error: ' + (e.message || e)));
+            };
             this.sortWorker.onmessage = (e) => {
                 if (e.data.sortDone) {
                     this.sortRunning = false;
