@@ -36,18 +36,19 @@
     const modelUrl = urlParams.get('url');
 
     const viewer = new GaussianSplats3D.Viewer({
+      'cameraUp': [0, -1, 0],
       'sphericalHarmonicsDegree': 2,
       'sharedMemoryForWorkers': false
     });
-    
+
     let path = modelUrl || 'assets/c.ksplat'; // Fallback if no url is provided
-    
+
     viewer.addSplatScene(path, {
       'progressiveLoad': false
     })
       .then(() => {
         viewer.start();
-        
+
         // Add joystick on mobile
         if (navigator.maxTouchPoints > 0 || /Mobi|Android/i.test(navigator.userAgent)) {
           const joystickZone = document.createElement('div');
@@ -95,10 +96,10 @@
             requestAnimationFrame(updateMovement);
             const deltaTime = (time - lastTime) / 1000;
             lastTime = time;
-            
+
             if (moving && viewer.camera && viewer.controls) {
               viewer.camera.getWorldDirection(forwardVector);
-              
+
               rightVector.crossVectors(forwardVector, viewer.camera.up).normalize();
               actualForward.crossVectors(viewer.camera.up, rightVector).normalize();
 
